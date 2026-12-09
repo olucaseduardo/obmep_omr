@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "814644829666",
+    "project_id": "obmep-app",
+    "storage_bucket": "obmep-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:814644829666:android:96d8011bdd70ae82f96dbb",
+        "android_client_info": {
+          "package_name": "br.edu.ifma.ommc.ommc_gabaritos"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA2rWjSYC_bpFi3EiD8cFr5cStCrlowvkY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

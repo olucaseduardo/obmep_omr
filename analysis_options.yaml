@@ -1,0 +1,12 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - ios/Flutter/ephemeral/**
+    - macos/Flutter/ephemeral/**
+
+linter:
+  rules:
+    # avoid_print: false
+    # prefer_single_quotes: true

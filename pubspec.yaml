@@ -1,0 +1,36 @@
+name: ommc_gabaritos
+description: "OMMC Gabaritos — Plataforma de correção assistida de gabaritos (IFMA Caxias)."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  firebase_core: ^3.13.0
+  firebase_auth: ^5.5.2
+  cloud_firestore: ^5.6.6
+  google_fonts: ^6.2.1
+  flutter_svg: ^2.0.17
+  provider: ^6.1.4
+  shared_preferences: ^2.5.3
+  tflite_flutter: ^0.12.1
+  image: ^4.5.4
+  image_picker: ^1.1.2
+  pdf: ^3.11.3
+  printing: ^5.14.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icons/
+    - assets/branding/ommc_logo.png
+    - assets/models/best_custom.tflite
