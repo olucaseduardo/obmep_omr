@@ -204,14 +204,14 @@ class _DesktopSidebar extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Row(
                     children: [
-                      OmmcAvatar(initials: user?.initials ?? 'CA', size: 32),
+                      OmmcAvatar(initials: user?.initials ?? 'OM', size: 32),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              user?.name ?? 'Camila Araújo',
+                              user?.name ?? 'Comissão OMMC',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.body(
@@ -532,7 +532,7 @@ class MobileTopHeader extends StatelessWidget {
           ),
           trailing ??
               OmmcAvatar(
-                initials: user?.initials ?? 'CA',
+                initials: user?.initials ?? 'OM',
                 size: 32,
                 onTap: () => _showAccountSheet(context, controller),
               ),
@@ -557,14 +557,14 @@ class MobileTopHeader extends StatelessWidget {
           children: [
             Row(
               children: [
-                OmmcAvatar(initials: user?.initials ?? 'CA', size: 40),
+                OmmcAvatar(initials: user?.initials ?? 'OM', size: 40),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        user?.name ?? 'Camila Araújo',
+                        user?.name ?? 'Comissão OMMC',
                         style: AppTypography.display(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,

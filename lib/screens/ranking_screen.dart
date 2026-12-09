@@ -198,7 +198,9 @@ class _RankingScreenState extends State<RankingScreen> {
                 Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Nenhum estudante encontrado para "$_searchQuery".',
+                    _searchQuery.trim().isEmpty
+                        ? 'Nenhum estudante classificado neste nível ainda.'
+                        : 'Nenhum estudante encontrado para "$_searchQuery".',
                     style: AppTypography.body(color: AppColors.inkSecondary),
                   ),
                 )

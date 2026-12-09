@@ -185,25 +185,61 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 14),
 
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < controller.exams.length; i++) ...[
-              if (i > 0) const SizedBox(width: 16),
-              Expanded(
-                child: _ExamLevelCardDesktop(
-                  exam: controller.exams[i],
-                  onUpload: () => controller.navigateTo(AppRoute.uploadStates),
-                  onReview: () => controller.navigateTo(AppRoute.review),
-                  onTapCard: () => controller.navigateTo(
-                    AppRoute.exams,
-                    examToEdit: controller.exams[i],
+        if (controller.exams.isEmpty)
+          OmmcCard(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Nenhuma prova cadastrada ainda',
+                        style: AppTypography.display(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Cadastre uma prova e seu gabarito oficial para começar a corrigir lotes.',
+                        style: AppTypography.body(
+                          fontSize: 13,
+                          color: AppColors.inkSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
+                const SizedBox(width: 16),
+                OmmcPrimaryButton(
+                  label: 'Cadastrar primeira prova',
+                  onPressed: () => controller.navigateTo(AppRoute.exams),
+                ),
+              ],
+            ),
+          )
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < controller.exams.length; i++) ...[
+                if (i > 0) const SizedBox(width: 16),
+                Expanded(
+                  child: _ExamLevelCardDesktop(
+                    exam: controller.exams[i],
+                    onUpload: () => controller.navigateTo(AppRoute.uploadStates),
+                    onReview: () => controller.navigateTo(AppRoute.review),
+                    onTapCard: () => controller.navigateTo(
+                      AppRoute.exams,
+                      examToEdit: controller.exams[i],
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
-        ),
+          ),
         const SizedBox(height: 28),
 
         // Lotes recentes header + search
@@ -292,7 +328,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Nenhum lote encontrado para "$_searchQuery".',
+                    _searchQuery.trim().isEmpty
+                        ? 'Nenhum lote de gabaritos enviado ainda.'
+                        : 'Nenhum lote encontrado para "$_searchQuery".',
                     style: AppTypography.body(color: AppColors.inkSecondary),
                   ),
                 )
@@ -376,7 +414,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 iconAsset: AppIcons.qrCodeGreen,
                 value:
                     '${controller.schoolsWithQrRead}/${controller.totalSchools}',
-                trailingText: '97,8%',
+                trailingText: controller.totalSchools > 0
+                    ? '${((controller.schoolsWithQrRead / controller.totalSchools) * 100).toStringAsFixed(1).replaceAll('.', ',')}%'
+                    : '0,0%',
                 trailingColor: AppColors.inkMuted,
                 compact: true,
                 monospaceTrailing: true,
@@ -412,16 +452,41 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 12),
 
-        for (final exam in controller.exams) ...[
-          _ExamLevelCardMobile(
-            exam: exam,
-            onUpload: () => controller.navigateTo(AppRoute.uploadStates),
-            onReview: () => controller.navigateTo(AppRoute.review),
-            onTapCard: () =>
-                controller.navigateTo(AppRoute.exams, examToEdit: exam),
-          ),
-          const SizedBox(height: 12),
-        ],
+        if (controller.exams.isEmpty)
+          OmmcCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Nenhuma prova cadastrada',
+                  style: AppTypography.display(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Toque em "Cadastrar prova" acima para registrar seu primeiro gabarito oficial.',
+                  style: AppTypography.body(
+                    fontSize: 12,
+                    color: AppColors.inkSecondary,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final exam in controller.exams) ...[
+            _ExamLevelCardMobile(
+              exam: exam,
+              onUpload: () => controller.navigateTo(AppRoute.uploadStates),
+              onReview: () => controller.navigateTo(AppRoute.review),
+              onTapCard: () =>
+                  controller.navigateTo(AppRoute.exams, examToEdit: exam),
+            ),
+            const SizedBox(height: 12),
+          ],
         const SizedBox(height: 10),
 
         // Lotes recentes
@@ -449,13 +514,25 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 12),
 
-        for (final batch in batches) ...[
-          _BatchMobileCard(
-            batch: batch,
-            onAction: () => _handleBatchAction(controller, batch),
-          ),
-          const SizedBox(height: 10),
-        ],
+        if (batches.isEmpty)
+          OmmcCard(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              'Nenhum lote enviado ainda.',
+              style: AppTypography.body(
+                fontSize: 13,
+                color: AppColors.inkSecondary,
+              ),
+            ),
+          )
+        else
+          for (final batch in batches) ...[
+            _BatchMobileCard(
+              batch: batch,
+              onAction: () => _handleBatchAction(controller, batch),
+            ),
+            const SizedBox(height: 10),
+          ],
       ],
     );
   }

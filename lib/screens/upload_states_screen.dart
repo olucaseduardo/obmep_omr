@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:ommc_gabaritos/core/theme/app_icons.dart';
 import 'package:ommc_gabaritos/core/theme/app_theme.dart';
+import 'package:ommc_gabaritos/models/ommc_models.dart';
 import 'package:ommc_gabaritos/state/app_controller.dart';
 import 'package:ommc_gabaritos/widgets/app_shell.dart';
 import 'package:ommc_gabaritos/widgets/ommc_components.dart';
@@ -23,10 +24,10 @@ class UploadStatesScreen extends StatefulWidget {
 
 class _UploadStatesScreenState extends State<UploadStatesScreen> {
   Future<void> _showNewBatchDialog(AppController controller) async {
-    final schoolCtrl = TextEditingController(text: 'U.I.M. Coelho Neto');
-    final cardsCtrl = TextEditingController(text: '45');
+    final schoolCtrl = TextEditingController();
+    final cardsCtrl = TextEditingController(text: '20');
     final picker = ImagePicker();
-    var selectedLevel = 2;
+    var selectedLevel = 1;
     var selectedFiles = <XFile>[];
     var analyzing = false;
 
@@ -59,7 +60,10 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                 const SizedBox(height: 14),
                 TextField(
                   controller: schoolCtrl,
-                  decoration: const InputDecoration(labelText: 'Escola'),
+                  decoration: const InputDecoration(
+                    labelText: 'Escola',
+                    hintText: 'Nome da escola participante',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<int>(
@@ -123,7 +127,7 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                   ? null
                   : () async {
                       final school = schoolCtrl.text.trim().isEmpty
-                          ? 'U.I.M. Coelho Neto'
+                          ? 'Escola não informada'
                           : schoolCtrl.text.trim();
                       if (selectedFiles.isNotEmpty) {
                         setDialogState(() => analyzing = true);
@@ -183,9 +187,22 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
     cardsCtrl.dispose();
   }
 
-  Future<void> _showAssociateQrDialog(AppController controller) async {
-    final studentCtrl = TextEditingController(text: 'Lucas Gabriel Alves');
-    final qrCtrl = TextEditingController(text: '#OMMC-2026-0445');
+  Future<void> _showAssociateQrDialog(
+    AppController controller,
+    BatchModel? errorBatch,
+  ) async {
+    if (errorBatch == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppColors.primary,
+          content: Text('Não há lotes com erro de QR Code pendentes.'),
+        ),
+      );
+      return;
+    }
+
+    final studentCtrl = TextEditingController();
+    final qrCtrl = TextEditingController();
 
     await showDialog<void>(
       context: context,
@@ -206,7 +223,7 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Vincule manualmente os cartões #014 e #039 do lote #LOT-045.',
+                'Vincule manualmente os cartões com erro de leitura do lote ${errorBatch.code}.',
                 style: AppTypography.body(
                   fontSize: 12,
                   color: AppColors.inkSecondary,
@@ -237,7 +254,7 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
             onPressed: () async {
               final error = await controller.associateQrBatch(
-                batchId: 'lot_045',
+                batchId: errorBatch.id,
                 studentName: studentCtrl.text.trim(),
                 qrCode: qrCtrl.text.trim(),
               );
@@ -249,7 +266,7 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                   backgroundColor:
                       error != null ? AppColors.error : AppColors.primary,
                   content: Text(
-                    error ?? 'Cartões do lote #LOT-045 vinculados e salvos!',
+                    error ?? 'Cartões do lote ${errorBatch.code} vinculados e salvos!',
                   ),
                 ),
               );
@@ -281,7 +298,13 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
   Widget _buildDesktop(AppController controller) {
     final progress = controller.processingTotal > 0
         ? controller.processingDone / controller.processingTotal
-        : 0.4;
+        : 0.0;
+    final errorBatch = controller.batches
+        .where((b) => b.status == BatchStatus.qrIlegivel)
+        .firstOrNull;
+    final completedBatch = controller.batches
+        .where((b) => b.status == BatchStatus.corrigido)
+        .firstOrNull;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -331,7 +354,9 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Analisando lote ${controller.processingBatchCode}...',
+                              controller.processingBatchCode.isEmpty
+                                  ? 'Aguardando envio de lote...'
+                                  : 'Analisando lote ${controller.processingBatchCode}...',
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.body(
                                 fontSize: 13,
@@ -538,7 +563,9 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'QR Code ilegível em 2 cartões',
+                                        errorBatch != null
+                                            ? 'QR Code ilegível em ${errorBatch.qrErrorsCount} cartões'
+                                            : 'Nenhum erro de QR Code pendente',
                                         style: AppTypography.display(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
@@ -547,7 +574,9 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        'Não foi possível vincular automaticamente os cartões #014 e #039 do lote #LOT-045.',
+                                        errorBatch != null
+                                            ? 'Não foi possível vincular automaticamente os cartões do lote ${errorBatch.code} (${errorBatch.school}).'
+                                            : 'Todos os lotes enviados tiveram identificação lida normalmente ou ainda não há lotes com erro.',
                                         style: AppTypography.body(
                                           fontSize: 12,
                                           color: AppColors.errorDark,
@@ -572,8 +601,10 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                                     horizontal: 16,
                                     vertical: 10,
                                   ),
-                                  onPressed: () =>
-                                      _showAssociateQrDialog(controller),
+                                  onPressed: () => _showAssociateQrDialog(
+                                    controller,
+                                    errorBatch,
+                                  ),
                                 ),
                                 OmmcOutlineButton(
                                   label: 'Reenviar foto',
@@ -664,7 +695,9 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Lote #LOT-047 corrigido e publicado',
+                                        completedBatch != null
+                                            ? 'Lote ${completedBatch.code} corrigido e publicado'
+                                            : 'Nenhum lote concluído ainda',
                                         style: AppTypography.display(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
@@ -673,7 +706,9 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '82 cartões da U.I.M. Gonçalves Dias processados e notas atualizadas no ranking.',
+                                        completedBatch != null
+                                            ? '${completedBatch.cardsCount} cartões de ${completedBatch.school} processados e notas atualizadas no ranking.'
+                                            : 'Envie seu primeiro lote de fotos para acompanhar a conclusão e publicação das notas.',
                                         style: AppTypography.body(
                                           fontSize: 12,
                                           color: AppColors.primaryDark,
@@ -728,7 +763,13 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
   Widget _buildMobile(AppController controller) {
     final progress = controller.processingTotal > 0
         ? controller.processingDone / controller.processingTotal
-        : 0.4;
+        : 0.0;
+    final errorBatch = controller.batches
+        .where((b) => b.status == BatchStatus.qrIlegivel)
+        .firstOrNull;
+    final completedBatch = controller.batches
+        .where((b) => b.status == BatchStatus.corrigido)
+        .firstOrNull;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -760,14 +801,19 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Text(
-                    'Lote ${controller.processingBatchCode}',
-                    style: AppTypography.body(
-                      fontSize: 13,
-                      color: AppColors.inkSecondary,
+                  Expanded(
+                    child: Text(
+                      controller.processingBatchCode.isEmpty
+                          ? 'Nenhum lote em andamento'
+                          : 'Lote ${controller.processingBatchCode}',
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.body(
+                        fontSize: 13,
+                        color: AppColors.inkSecondary,
+                      ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   Text(
                     '${controller.processingDone} / ${controller.processingTotal}',
                     style: AppTypography.mono(
@@ -852,7 +898,9 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'QR Code ilegível',
+                          errorBatch != null
+                              ? 'QR Code ilegível (${errorBatch.code})'
+                              : 'Sem erros de QR Code',
                           style: AppTypography.display(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -861,7 +909,9 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '2 cartões do lote #LOT-045 precisam de vínculo manual.',
+                          errorBatch != null
+                              ? '${errorBatch.qrErrorsCount} cartões do lote ${errorBatch.code} precisam de vínculo manual.'
+                              : 'Nenhum cartão pendente de vínculo manual no momento.',
                           style: AppTypography.body(
                             fontSize: 13,
                             color: AppColors.errorDark,
@@ -877,7 +927,8 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                 label: 'Associar aluno manualmente',
                 backgroundColor: AppColors.error,
                 expanded: true,
-                onPressed: () => _showAssociateQrDialog(controller),
+                onPressed: () =>
+                    _showAssociateQrDialog(controller, errorBatch),
               ),
             ],
           ),
@@ -905,7 +956,9 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Lote #LOT-047 corrigido',
+                          completedBatch != null
+                              ? 'Lote ${completedBatch.code} corrigido'
+                              : 'Nenhum lote corrigido ainda',
                           style: AppTypography.display(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -914,7 +967,9 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '82 cartões apurados e notas atualizadas no ranking.',
+                          completedBatch != null
+                              ? '${completedBatch.cardsCount} cartões apurados e notas atualizadas no ranking.'
+                              : 'Envie um lote para publicar as notas no ranking.',
                           style: AppTypography.body(
                             fontSize: 13,
                             color: AppColors.primaryDark,

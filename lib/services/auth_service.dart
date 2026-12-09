@@ -1,7 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ommc_gabaritos/data/seed_data.dart';
 import 'package:ommc_gabaritos/models/ommc_models.dart';
 
 class AuthException implements Exception {
@@ -91,7 +90,7 @@ class AuthService {
 
     if (!firebaseEnabled || _auth == null) {
       return UserProfile(
-        uid: SeedData.defaultUser.uid,
+        uid: 'local-${trimmedEmail.hashCode}',
         name: _nameFromEmail(trimmedEmail),
         email: trimmedEmail,
         role: 'Comissão OMMC',

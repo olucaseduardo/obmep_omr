@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:ommc_gabaritos/data/seed_data.dart';
 import 'package:ommc_gabaritos/models/ommc_models.dart';
 import 'package:ommc_gabaritos/services/auth_service.dart';
 import 'package:ommc_gabaritos/services/firestore_service.dart';
+import 'package:ommc_gabaritos/services/omr_answer_reader_service.dart';
 import 'package:ommc_gabaritos/services/yolo_tflite_service.dart';
 
 enum AppRoute {
@@ -22,10 +22,6 @@ class AppController extends ChangeNotifier {
     required this.authService,
     required this.firestoreService,
   }) {
-    _exams = SeedData.initialExams();
-    _batches = SeedData.initialBatches();
-    _reviews = SeedData.initialReviews();
-    _results = SeedData.initialStudentResults();
     _initAuthListener();
   }
 
@@ -41,10 +37,10 @@ class AppController extends ChangeNotifier {
   bool _isLoadingAuth = false;
   String? _authError;
   bool _rememberSession = true;
-  String _lastEmail = 'camila.araujo@ifma.edu.br';
+  String _lastEmail = '';
 
   AppRoute _currentRoute = AppRoute.home;
-  int _selectedRankingLevel = 2;
+  int _selectedRankingLevel = 1;
   StudentResultModel? _selectedStudentResult;
   ExamModel? _editingExam;
 
@@ -53,16 +49,38 @@ class AppController extends ChangeNotifier {
   List<ReviewItemModel> _reviews = [];
   List<StudentResultModel> _results = [];
 
-  // Simulated YOLO26n batch processing progress shown in "Estados da aplicação"
-  int _processingDone = 18;
-  int _processingTotal = 45;
-  String _processingBatchCode = '#LOT-049';
+  int _processingDone = 0;
+  int _processingTotal = 0;
+  String _processingBatchCode = '';
 
   StreamSubscription<dynamic>? _authSub;
   StreamSubscription<List<ExamModel>>? _examsSub;
   StreamSubscription<List<BatchModel>>? _batchesSub;
   StreamSubscription<List<ReviewItemModel>>? _reviewsSub;
   StreamSubscription<List<StudentResultModel>>? _resultsSub;
+
+  static ExamModel _blankExamTemplate({int level = 1}) {
+    final audience = switch (level) {
+      1 => '6º e 7º anos',
+      2 => '8º e 9º anos',
+      _ => 'Ensino Médio',
+    };
+    return ExamModel(
+      id: 'exam_nivel_$level',
+      title: 'OMMC 2026 — 1ª Fase (Nível $level)',
+      level: level,
+      audience: audience,
+      applicationDate: '22/08/2026',
+      totalQuestions: 20,
+      optionsCount: 5,
+      identificationType: 'QR Code por estudante',
+      pointsPerCorrect: 1.0,
+      readCount: 0,
+      expectedCount: 100,
+      pendingReviewCount: 0,
+      officialAnswers: const {},
+    );
+  }
 
   // Getters
   UserProfile? get currentUser => _currentUser;
@@ -77,10 +95,7 @@ class AppController extends ChangeNotifier {
   StudentResultModel? get selectedStudentResult => _selectedStudentResult;
   ExamModel get editingExam =>
       _editingExam ??
-      _exams.firstWhere(
-        (e) => e.level == 2,
-        orElse: () => SeedData.initialExams()[1],
-      );
+      (_exams.isNotEmpty ? _exams.first : _blankExamTemplate(level: 1));
 
   List<ExamModel> get exams => List.unmodifiable(_exams);
   List<BatchModel> get batches => List.unmodifiable(_batches);
@@ -95,7 +110,7 @@ class AppController extends ChangeNotifier {
   BatchAnalysisReport? get lastBatchReport => _lastBatchReport;
   bool get isAnalyzingBatch => _isAnalyzingBatch;
 
-  // Aggregate KPIs matching Figma Home screen
+  // Dynamic KPIs derived exclusively from real Firestore records
   int get totalCorrectedCards =>
       _exams.fold(0, (sum, e) => sum + e.readCount);
 
@@ -106,37 +121,31 @@ class AppController extends ChangeNotifier {
       ? (totalCorrectedCards / totalExpectedCards) * 100
       : 0;
 
-  /// Total ambiguous count reflects real pending items + seed backlog.
-  int get totalAmbiguousCount {
-    final resolvedCount = _reviews.where((r) => r.resolved).length;
-    final baseCount = _exams.fold(0, (sum, e) => sum + e.pendingReviewCount);
-    return (baseCount - resolvedCount).clamp(0, 9999);
+  int get totalAmbiguousCount => pendingReviews.length;
+
+  int get rasurasCount => pendingReviews
+      .where((r) => r.issueType == ReviewIssueType.rasura)
+      .length;
+
+  int get emBrancoCount => pendingReviews
+      .where((r) => r.issueType == ReviewIssueType.emBranco)
+      .length;
+
+  int get schoolsWithQrRead {
+    final validSchools = _batches
+        .where((b) => b.qrErrorsCount == 0 && b.school.trim().isNotEmpty)
+        .map((b) => b.school.trim().toLowerCase())
+        .toSet();
+    return validSchools.length;
   }
 
-  int get rasurasCount {
-    final pendingRasuras = pendingReviews
-        .where((r) => r.issueType == ReviewIssueType.rasura)
-        .length;
-    final resolvedRasuras = _reviews
-        .where((r) => r.resolved && r.issueType == ReviewIssueType.rasura)
-        .length;
-    if (pendingReviews.isEmpty) return 0;
-    return (11 - resolvedRasuras).clamp(pendingRasuras, 999);
+  int get totalSchools {
+    final allSchools = _batches
+        .where((b) => b.school.trim().isNotEmpty)
+        .map((b) => b.school.trim().toLowerCase())
+        .toSet();
+    return allSchools.length;
   }
-
-  int get emBrancoCount {
-    final pendingBlank = pendingReviews
-        .where((r) => r.issueType == ReviewIssueType.emBranco)
-        .length;
-    final resolvedBlank = _reviews
-        .where((r) => r.resolved && r.issueType == ReviewIssueType.emBranco)
-        .length;
-    if (pendingReviews.isEmpty) return 0;
-    return (7 - resolvedBlank).clamp(pendingBlank, 999);
-  }
-
-  int get schoolsWithQrRead => 24;
-  int get totalSchools => 28;
 
   List<StudentResultModel> rankingForLevel(int level, {String query = ''}) {
     final filtered = _results.where((r) {
@@ -155,10 +164,7 @@ class AppController extends ChangeNotifier {
     return filtered;
   }
 
-  int totalStudentsForLevel(int level) {
-    final exam = _exams.where((e) => e.level == level).firstOrNull;
-    return exam?.readCount ?? rankingForLevel(level).length;
-  }
+  int totalStudentsForLevel(int level) => rankingForLevel(level).length;
 
   Future<void> _initAuthListener() async {
     _rememberSession = await authService.loadRememberSession();
@@ -170,11 +176,12 @@ class AppController extends ChangeNotifier {
     if (firebaseEnabled) {
       _authSub = authService.authStateChanges().listen((firebaseUser) async {
         if (firebaseUser != null) {
-          final existing = await firestoreService.fetchUserProfile(firebaseUser.uid);
+          final existing =
+              await firestoreService.fetchUserProfile(firebaseUser.uid);
           final name = existing?.name ??
               ((firebaseUser.displayName?.trim().isNotEmpty ?? false)
                   ? firebaseUser.displayName!.trim()
-                  : 'Camila Araújo');
+                  : _nameFromEmail(firebaseUser.email ?? ''));
           _currentUser = existing ??
               UserProfile(
                 uid: firebaseUser.uid,
@@ -189,6 +196,10 @@ class AppController extends ChangeNotifier {
         } else {
           _disconnectFirestoreStreams();
           _currentUser = null;
+          _exams = [];
+          _batches = [];
+          _reviews = [];
+          _results = [];
           notifyListeners();
         }
       });
@@ -201,33 +212,24 @@ class AppController extends ChangeNotifier {
     _disconnectFirestoreStreams();
 
     try {
-      await firestoreService.seedInitialDataIfEmpty();
       _examsSub = firestoreService.watchExams().listen((list) {
-        if (list.isNotEmpty) {
-          _exams = list;
-          notifyListeners();
-        }
+        _exams = list;
+        notifyListeners();
       });
       _batchesSub = firestoreService.watchBatches().listen((list) {
-        if (list.isNotEmpty) {
-          _batches = list;
-          notifyListeners();
-        }
+        _batches = list;
+        notifyListeners();
       });
       _reviewsSub = firestoreService.watchReviews().listen((list) {
-        if (list.isNotEmpty) {
-          _reviews = list;
-          notifyListeners();
-        }
+        _reviews = list;
+        notifyListeners();
       });
       _resultsSub = firestoreService.watchStudentResults().listen((list) {
-        if (list.isNotEmpty) {
-          _results = list;
-          notifyListeners();
-        }
+        _results = list;
+        notifyListeners();
       });
     } catch (_) {
-      // Retain local seed data if Firestore rules or network fail transiently.
+      // Keep current state if stream subscription fails transiently.
     }
   }
 
@@ -321,6 +323,10 @@ class AppController extends ChangeNotifier {
     _currentUser = null;
     _currentRoute = AppRoute.home;
     _selectedStudentResult = null;
+    _exams = [];
+    _batches = [];
+    _reviews = [];
+    _results = [];
     notifyListeners();
   }
 
@@ -382,9 +388,9 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Runs the bundled YOLO26n TFLite model (`best_custom.tflite`) across all
-  /// selected sheet photos in a batch, updating live progress and persisting
-  /// the resulting batch summary to Cloud Firestore.
+  /// Runs YOLO26n (`best_custom.tflite`) + OMR reader across all selected sheet
+  /// photos, saves the batch, scored student results, and any ambiguous review
+  /// items directly to Cloud Firestore.
   Future<({BatchAnalysisReport? report, String? error})> analyzeAndSubmitBatch({
     required String school,
     required int level,
@@ -397,7 +403,7 @@ class AppController extends ChangeNotifier {
       );
     }
 
-    final nextNumber = 49 + _batches.length - 4;
+    final nextNumber = _batches.length + 1;
     final code = '#LOT-${nextNumber.toString().padLeft(3, '0')}';
 
     _isAnalyzingBatch = true;
@@ -428,8 +434,9 @@ class AppController extends ChangeNotifier {
           ? (report.validSheets / report.totalImages) * 100.0
           : 0.0;
 
+      final ts = DateTime.now().millisecondsSinceEpoch;
       final newBatch = BatchModel(
-        id: 'lot_${DateTime.now().millisecondsSinceEpoch}',
+        id: 'lot_$ts',
         code: code,
         school: school,
         level: level,
@@ -443,11 +450,110 @@ class AppController extends ChangeNotifier {
       );
       _batches = [newBatch, ..._batches];
 
-      ExamModel? updatedExam;
       final examIdx = _exams.indexWhere((e) => e.level == level);
+      final officialKey = examIdx >= 0
+          ? _exams[examIdx].officialAnswers
+          : const <int, String>{};
+      final pointsPerCorrect =
+          examIdx >= 0 ? _exams[examIdx].pointsPerCorrect : 1.0;
+
+      final createdReviews = <ReviewItemModel>[];
+      final createdResults = <StudentResultModel>[];
+
+      for (var i = 0; i < report.results.length; i++) {
+        final omr = report.results[i].omrReading;
+        if (omr == null) continue;
+
+        final studentLabel =
+            'Estudante ${code.replaceAll('#', '')}-${(i + 1).toString().padLeft(2, '0')}';
+        final qrLabel = '#OMMC-${ts.toString().substring(ts.toString().length - 5)}-${i + 1}';
+
+        // Enqueue ambiguous OMR markings for human review
+        for (final q in omr.questions) {
+          if (q.status == OmrQuestionStatus.ambiguous) {
+            final topTwo = q.optionScores.entries.toList()
+              ..sort((a, b) => b.value.compareTo(a.value));
+            final summary = topTwo
+                .take(2)
+                .map((e) => '${e.key} (${(e.value * 100).round()}%)')
+                .join(' / ');
+            createdReviews.add(
+              ReviewItemModel(
+                id: 'rev_${ts}_${i}_q${q.questionNumber}',
+                studentName: studentLabel,
+                school: school,
+                level: level,
+                qrCode: qrLabel,
+                batchCode: code,
+                questionNumber: q.questionNumber,
+                issueType: q.ambiguousLetters.length >= 2
+                    ? ReviewIssueType.rasura
+                    : ReviewIssueType.emBranco,
+                confidencePercent: (q.topConfidence * 100).round(),
+                alertLabel: q.ambiguousLetters.length >= 2
+                    ? 'Dupla marcação detectada'
+                    : 'Marcação fraca / possível em branco',
+                yoloDetectionSummary: summary,
+                officialAnswer: officialKey[q.questionNumber] ?? '-',
+                suggestedAnswer: q.ambiguousLetters.isNotEmpty
+                    ? q.ambiguousLetters.first
+                    : 'ANULAR',
+                cropRows: [
+                  BubbleRowCrop(
+                    questionNumber: q.questionNumber,
+                    markedLetters: q.ambiguousLetters.isNotEmpty
+                        ? [q.ambiguousLetters.first]
+                        : const [],
+                    ambiguousLetters: q.ambiguousLetters.length > 1
+                        ? q.ambiguousLetters.sublist(1)
+                        : const [],
+                    isHighlighted: true,
+                  ),
+                ],
+              ),
+            );
+          }
+        }
+
+        // Save scored student result when official answer key exists
+        if (officialKey.isNotEmpty) {
+          final graded = omr.gradeAgainst(
+            officialKey,
+            pointsPerCorrect: pointsPerCorrect,
+          );
+          createdResults.add(
+            StudentResultModel(
+              id: 'res_${ts}_$i',
+              studentName: studentLabel,
+              school: school,
+              grade: 'Nível $level',
+              level: level,
+              qrCode: qrLabel,
+              batchCode: code,
+              correctCount: graded.correctCount,
+              errorCount: graded.errorCount,
+              blankCount: graded.blankCount,
+              score: graded.score,
+              maxScore: graded.maxScore,
+              answers: graded.comparisons,
+            ),
+          );
+        }
+      }
+
+      if (createdReviews.isNotEmpty) {
+        _reviews = [...createdReviews, ..._reviews];
+      }
+      if (createdResults.isNotEmpty) {
+        _results = [...createdResults, ..._results];
+      }
+
+      ExamModel? updatedExam;
       if (examIdx >= 0) {
         updatedExam = _exams[examIdx].copyWith(
           readCount: _exams[examIdx].readCount + report.totalImages,
+          pendingReviewCount:
+              _exams[examIdx].pendingReviewCount + createdReviews.length,
         );
         _exams = List<ExamModel>.from(_exams)..[examIdx] = updatedExam;
       }
@@ -460,6 +566,12 @@ class AppController extends ChangeNotifier {
           await firestoreService.saveExam(updatedExam);
         }
         await firestoreService.saveBatch(newBatch);
+        for (final r in createdReviews) {
+          await firestoreService.saveReviewItem(r);
+        }
+        for (final s in createdResults) {
+          await firestoreService.saveStudentResult(s);
+        }
         return (report: report, error: null);
       } catch (e) {
         return (
@@ -483,7 +595,7 @@ class AppController extends ChangeNotifier {
     required int level,
     required int cardsCount,
   }) async {
-    final nextNumber = 49 + _batches.length - 4;
+    final nextNumber = _batches.length + 1;
     final code = '#LOT-${nextNumber.toString().padLeft(3, '0')}';
     final newBatch = BatchModel(
       id: 'lot_${DateTime.now().millisecondsSinceEpoch}',
@@ -494,7 +606,7 @@ class AppController extends ChangeNotifier {
       processedCount: cardsCount,
       ambiguousCount: 0,
       qrErrorsCount: 0,
-      accuracyPercent: 98.4,
+      accuracyPercent: 100.0,
       status: BatchStatus.corrigido,
       createdAt: DateTime.now(),
     );
@@ -549,11 +661,27 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  static String _nameFromEmail(String email) {
+    final local = email.split('@').first;
+    final parts = local
+        .split(RegExp(r'[._-]+'))
+        .where((p) => p.isNotEmpty)
+        .map((p) => '${p[0].toUpperCase()}${p.substring(1).toLowerCase()}')
+        .toList();
+    return parts.isEmpty ? 'Comissão OMMC' : parts.join(' ');
+  }
+
   static String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return 'CA';
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'OM';
     if (parts.length == 1) {
-      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+      return parts.first
+          .substring(0, parts.first.length >= 2 ? 2 : 1)
+          .toUpperCase();
     }
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }

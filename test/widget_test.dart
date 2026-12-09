@@ -20,19 +20,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> signInWithPassword(WidgetTester tester) async {
+  Future<void> signInWithCredentials(WidgetTester tester) async {
     final fields = find.byType(TextField);
     expect(fields, findsNWidgets(2));
+    await tester.enterText(fields.first, 'professor@ifma.edu.br');
     await tester.enterText(fields.last, 'senhaSegura123');
     await tester.tap(find.text('Entrar na plataforma'));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Login validates short/empty password before authenticating', (
+  testWidgets('Login validates email and short password before authenticating', (
     tester,
   ) async {
     await pumpApp(tester, const Size(1280, 960));
 
+    await tester.tap(find.text('Entrar na plataforma'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Informe um e-mail institucional válido.'),
+      findsOneWidget,
+    );
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.first, 'professor@ifma.edu.br');
     await tester.tap(find.text('Entrar na plataforma'));
     await tester.pumpAndSettle();
     expect(
@@ -41,104 +51,97 @@ void main() {
     );
   });
 
-  testWidgets('Desktop flow navigates through all 7 Figma desktop screens', (
+  testWidgets('Desktop flow navigates cleanly with zero mock data', (
     tester,
   ) async {
     await pumpApp(tester, const Size(1280, 960));
 
-    // 1. Login Desktop (1:2)
+    // 1. Login Desktop
     expect(find.text('Entrar na OMMC'), findsOneWidget);
-    expect(find.text('Secretaria Municipal de Educação de Caxias'), findsOneWidget);
+    expect(
+      find.text('Secretaria Municipal de Educação de Caxias'),
+      findsOneWidget,
+    );
 
-    await signInWithPassword(tester);
+    await signInWithCredentials(tester);
 
-    // 2. Home Desktop (1:50)
+    // 2. Home Desktop (clean empty database state)
     expect(find.text('Visão Geral'), findsOneWidget);
-    expect(find.text('1.248'), findsOneWidget);
-    expect(find.text('Provas ativas — OMMC 2026'), findsOneWidget);
+    expect(find.text('Nenhuma prova cadastrada ainda'), findsOneWidget);
+    expect(find.text('Nenhum lote de gabaritos enviado ainda.'), findsOneWidget);
 
-    // 3. Cadastro de Prova e Gabarito Desktop (1:556)
+    // 3. Cadastro de Prova e Gabarito Desktop
     await tester.tap(find.text('Provas e gabaritos'));
     await tester.pumpAndSettle();
     expect(find.text('Cadastro de prova e gabarito oficial'), findsOneWidget);
-    expect(find.text('20 / 20 preenchidas'), findsOneWidget);
+    expect(find.text('0 / 20 preenchidas'), findsOneWidget);
 
-    // 4. Estados da Aplicação / Enviar Fotos Desktop (1:2770)
+    // 4. Estados da Aplicação / Enviar Fotos Desktop
     await tester.tap(find.text('Enviar fotos'));
     await tester.pumpAndSettle();
     expect(find.text('Estados da aplicação'), findsOneWidget);
-    expect(find.text('Carregando / Processamento YOLO26n'), findsOneWidget);
+    expect(find.text('Aguardando envio de lote...'), findsOneWidget);
 
-    // 5. Revisão de Marcações Ambíguas Desktop (1:1369)
+    // 5. Revisão Desktop (empty queue)
     await tester.tap(find.text('Revisão'));
     await tester.pumpAndSettle();
     expect(find.text('Revisão de marcações ambíguas'), findsOneWidget);
-    expect(find.text('Ana Clara Sousa — Questão 07'), findsOneWidget);
+    expect(find.text('Nenhuma marcação ambígua pendente'), findsOneWidget);
 
-    // 6. Ranking Geral Desktop (1:1735)
+    // 6. Ranking Geral Desktop (empty classification)
     await tester.tap(find.text('Ranking geral'));
     await tester.pumpAndSettle();
     expect(find.text('Ranking geral de pontuação'), findsOneWidget);
-    expect(find.text('Gabrielly Mendes Rocha'), findsWidgets);
-
-    // 7. Resultado do Estudante / Ver Prova Desktop (1:2098)
-    await tester.tap(find.text('Ver prova').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Voltar para o ranking'), findsOneWidget);
-    expect(find.text('Comparativo questão a questão'), findsOneWidget);
+    expect(
+      find.text('Nenhum estudante classificado neste nível ainda.'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('Mobile flow navigates through all 7 Figma mobile screens', (
+  testWidgets('Mobile flow navigates cleanly with zero mock data', (
     tester,
   ) async {
     await pumpApp(tester, const Size(390, 844));
 
-    // 1. Login Mobile (1:320)
+    // 1. Login Mobile
     expect(find.text('Entrar na OMMC'), findsOneWidget);
     expect(find.text('IFMA • Caxias'), findsOneWidget);
 
-    await signInWithPassword(tester);
+    await signInWithCredentials(tester);
 
-    // 2. Home Mobile (1:379)
+    // 2. Home Mobile
     expect(find.text('Visão geral da correção'), findsOneWidget);
+    expect(find.text('Nenhuma prova cadastrada'), findsOneWidget);
 
-    // 3. Cadastro de Prova Mobile (1:987)
+    // 3. Cadastro de Prova Mobile
     await tester.tap(find.text('Cadastrar prova'));
     await tester.pumpAndSettle();
     expect(find.text('Cadastrar prova'), findsOneWidget);
-    expect(find.text('20/20'), findsOneWidget);
+    expect(find.text('0/20'), findsOneWidget);
 
-    // 4. Estados do Sistema Mobile (1:2914)
+    // 4. Estados do Sistema Mobile
     await tester.tap(find.text('Enviar'));
     await tester.pumpAndSettle();
     expect(find.text('Estados do sistema'), findsOneWidget);
-    expect(find.text('Carregando YOLO26n'), findsOneWidget);
 
-    // 5. Revisão Mobile (1:1595)
+    // 5. Revisão Mobile
     await tester.tap(find.text('Revisão'));
     await tester.pumpAndSettle();
     expect(find.text('Revisão de rasuras'), findsOneWidget);
 
-    // 6. Ranking Mobile (1:1976)
+    // 6. Ranking Mobile
     await tester.tap(find.text('Ranking'));
     await tester.pumpAndSettle();
     expect(find.text('Ranking geral'), findsOneWidget);
-
-    // 7. Resultado do Estudante Mobile (1:2475)
-    await tester.tap(find.text('Ver prova'));
-    await tester.pumpAndSettle();
-    expect(find.text('Resultado da prova'), findsOneWidget);
-    expect(find.text('Gabarito comparado (YOLO26n)'), findsOneWidget);
   });
 
   testWidgets(
-    'Interactive actions update exam key, review queue, and ranking filter',
+    'Saving a new exam populates Home without mock records',
     (tester) async {
       await pumpApp(tester, const Size(1280, 960));
+      await signInWithCredentials(tester);
 
-      await signInWithPassword(tester);
-
-      // Open Provas e gabaritos and save official answer key
+      // Open Provas e gabaritos and save first exam
       await tester.tap(find.text('Provas e gabaritos'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Salvar prova e gabarito'));
@@ -148,20 +151,11 @@ void main() {
         findsOneWidget,
       );
 
-      // Open Revisão and confirm Ana Clara Sousa Q07
-      await tester.tap(find.text('Revisão'));
+      // Return to Home and verify the saved exam is listed
+      await tester.tap(find.text('Visão geral'));
       await tester.pumpAndSettle();
-      expect(find.text('Ana Clara Sousa — Questão 07'), findsOneWidget);
-      await tester.tap(find.text('Confirmar e ir para próxima'));
-      await tester.pumpAndSettle();
-      expect(find.text('Pedro Henrique Lima — Questão 14'), findsOneWidget);
-
-      // Open Ranking and switch to Nível 1
-      await tester.tap(find.text('Ranking geral'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Nível 1'));
-      await tester.pumpAndSettle();
-      expect(find.text('Sofia Alencar Martins'), findsWidgets);
+      expect(find.text('Nível 1'), findsOneWidget);
+      expect(find.text('Nenhuma prova cadastrada ainda'), findsNothing);
     },
   );
 }

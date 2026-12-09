@@ -24,14 +24,10 @@ class _LoginScreenState extends State<LoginScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_initializedDefaults) {
-      final isDesktop =
-          MediaQuery.sizeOf(context).width >= AppTheme.desktopBreakpoint;
       final controller = context.read<AppController>();
-      _emailController.text = controller.lastEmail.isNotEmpty
-          ? controller.lastEmail
-          : (isDesktop
-              ? 'camila.araujo@caxias.ma.gov.br'
-              : 'camila.araujo@ifma.edu.br');
+      if (controller.lastEmail.isNotEmpty) {
+        _emailController.text = controller.lastEmail;
+      }
       _initializedDefaults = true;
     }
   }
