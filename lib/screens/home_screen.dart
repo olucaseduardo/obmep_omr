@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ommc_gabaritos/core/theme/app_icons.dart';
 import 'package:ommc_gabaritos/core/theme/app_theme.dart';
+import 'package:ommc_gabaritos/core/utils/date_formatter.dart';
 import 'package:ommc_gabaritos/models/ommc_models.dart';
 import 'package:ommc_gabaritos/state/app_controller.dart';
 import 'package:ommc_gabaritos/widgets/app_shell.dart';
@@ -672,7 +673,8 @@ class _ExamLevelCardDesktop extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '${exam.audience} • Gabarito oficial cadastrado',
+              '${exam.audience} • Gabarito oficial cadastrado'
+              '${exam.updatedAt != null ? ' • ${AppDateFormatter.compact(exam.updatedAt)}' : ''}',
               style: AppTypography.body(
                 fontSize: 12,
                 color: AppColors.inkSecondary,
@@ -851,13 +853,26 @@ class _BatchTableRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 110,
-            child: Text(
-              batch.code,
-              style: AppTypography.mono(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: AppColors.inkPrimary,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  batch.code,
+                  style: AppTypography.mono(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.inkPrimary,
+                  ),
+                ),
+                if (batch.createdAt != null)
+                  Text(
+                    AppDateFormatter.compact(batch.createdAt),
+                    style: AppTypography.mono(
+                      fontSize: 10,
+                      color: AppColors.inkMuted,
+                    ),
+                  ),
+              ],
             ),
           ),
           Expanded(
@@ -978,6 +993,16 @@ class _BatchMobileCard extends StatelessWidget {
             batch.schoolAndLevel,
             style: AppTypography.body(fontSize: 13, color: AppColors.inkPrimary),
           ),
+          if (batch.createdAt != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              'Leitura em ${AppDateFormatter.full(batch.createdAt)}',
+              style: AppTypography.mono(
+                fontSize: 11,
+                color: AppColors.inkMuted,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           const Divider(color: AppColors.divider),
           const SizedBox(height: 10),

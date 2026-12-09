@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ommc_gabaritos/core/theme/app_icons.dart';
 import 'package:ommc_gabaritos/core/theme/app_theme.dart';
+import 'package:ommc_gabaritos/core/utils/date_formatter.dart';
 import 'package:ommc_gabaritos/models/ommc_models.dart';
 import 'package:ommc_gabaritos/state/app_controller.dart';
 import 'package:ommc_gabaritos/widgets/app_shell.dart';
@@ -219,7 +220,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'QR ${active.qrCode} • Lote ${active.batchCode} • Nível ${active.level}',
+                        'QR ${active.qrCode} • Lote ${active.batchCode} • Nível ${active.level}'
+                        '${active.createdAt != null ? ' • ${AppDateFormatter.compact(active.createdAt)}' : ''}',
                         style: AppTypography.mono(
                           fontSize: 12,
                           color: AppColors.inkSecondary,
@@ -388,7 +390,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            'QR ${active.qrCode} • Nível ${active.level}',
+                            'QR ${active.qrCode} • Nível ${active.level}'
+                            '${active.createdAt != null ? ' • ${AppDateFormatter.compact(active.createdAt)}' : ''}',
                             style: AppTypography.mono(
                               fontSize: 11,
                               color: AppColors.inkSecondary,

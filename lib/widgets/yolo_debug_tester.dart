@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:ommc_gabaritos/core/theme/app_theme.dart';
+import 'package:ommc_gabaritos/core/utils/date_formatter.dart';
 import 'package:ommc_gabaritos/services/debug_pdf_report_service.dart';
 import 'package:ommc_gabaritos/services/omr_answer_reader_service.dart';
 import 'package:ommc_gabaritos/services/yolo_tflite_service.dart';
@@ -79,8 +80,11 @@ class _YoloDebugTesterCardState extends State<YoloDebugTesterCard> {
         final omrNote = omr == null
             ? ''
             : ' • OMR: ${omr.markedCount}/${omr.questions.length} lidas (${omr.processingTimeMs} ms)';
+        final tsNote = result.analyzedAt != null
+            ? '\nLeitura em ${AppDateFormatter.withSeconds(result.analyzedAt!)}'
+            : '';
         _statusMessage =
-            'Concluído em ${result.totalTimeMs} ms (pré: ${result.preprocessTimeMs} ms, YOLO: ${result.inferenceTimeMs} ms)$omrNote';
+            'Concluído em ${result.totalTimeMs} ms (pré: ${result.preprocessTimeMs} ms, YOLO: ${result.inferenceTimeMs} ms)$omrNote$tsNote';
       });
     } catch (e) {
       if (!mounted) return;
@@ -129,6 +133,7 @@ class _YoloDebugTesterCardState extends State<YoloDebugTesterCard> {
         officialAnswers: exam.officialAnswers,
         examLabel: exam.levelLabel,
         sourceLabel: _lastSourceLabel,
+        generatedAt: result.analyzedAt,
       );
       final ts = DateTime.now().millisecondsSinceEpoch;
       await Printing.sharePdf(

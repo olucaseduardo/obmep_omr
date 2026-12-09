@@ -13,6 +13,7 @@ import 'package:ommc_gabaritos/screens/upload_states_screen.dart';
 import 'package:ommc_gabaritos/services/auth_service.dart';
 import 'package:ommc_gabaritos/services/firestore_service.dart';
 import 'package:ommc_gabaritos/state/app_controller.dart';
+import 'package:ommc_gabaritos/widgets/ommc_components.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,6 +67,10 @@ class _RootNavigator extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
 
+    if (controller.isCheckingSession) {
+      return const _SessionSplashScreen();
+    }
+
     if (!controller.isAuthenticated) {
       return const LoginScreen();
     }
@@ -78,5 +83,43 @@ class _RootNavigator extends StatelessWidget {
       AppRoute.ranking => const RankingScreen(),
       AppRoute.studentResult => const StudentResultScreen(),
     };
+  }
+}
+
+class _SessionSplashScreen extends StatelessWidget {
+  const _SessionSplashScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppTheme.heroGradient),
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const OmmcBrandMark(size: 72, borderRadius: 18, elevated: true),
+            const SizedBox(height: 16),
+            Text(
+              'OMMC Gabaritos',
+              style: AppTypography.display(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 20),
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

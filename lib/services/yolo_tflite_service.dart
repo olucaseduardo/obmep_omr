@@ -40,6 +40,7 @@ class SheetAnalysisResult {
     required this.imageHeight,
     required this.metadata,
     this.omrReading,
+    this.analyzedAt,
   });
 
   final List<YoloDetection> detections;
@@ -49,6 +50,7 @@ class SheetAnalysisResult {
   final int imageHeight;
   final YoloModelMetadata metadata;
   final OmrSheetReading? omrReading;
+  final DateTime? analyzedAt;
 
   bool get hasAnswerRegion =>
       detections.any((d) => d.className == 'answer_region');
@@ -209,6 +211,7 @@ class YoloTfliteService {
       imageHeight: decoded.height,
       metadata: meta,
       omrReading: omrReading,
+      analyzedAt: DateTime.now(),
     );
   }
 

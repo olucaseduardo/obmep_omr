@@ -88,6 +88,50 @@ class FirestoreService {
         );
   }
 
+  /// One-shot fresh fetch used by pull-to-refresh across all screens.
+  Future<({
+    List<ExamModel> exams,
+    List<BatchModel> batches,
+    List<ReviewItemModel> reviews,
+    List<StudentResultModel> results,
+  })> fetchAllFresh() async {
+    if (!firebaseEnabled || _db == null) {
+      return (
+        exams: const <ExamModel>[],
+        batches: const <BatchModel>[],
+        reviews: const <ReviewItemModel>[],
+        results: const <StudentResultModel>[],
+      );
+    }
+
+    const opts = GetOptions(source: Source.serverAndCache);
+    final futures = await Future.wait([
+      _examsCol.orderBy('level').get(opts),
+      _batchesCol.orderBy('code', descending: true).get(opts),
+      _reviewsCol.get(opts),
+      _resultsCol.get(opts),
+    ]);
+
+    return (
+      exams: futures[0]
+          .docs
+          .map((d) => ExamModel.fromMap(d.id, d.data()))
+          .toList(),
+      batches: futures[1]
+          .docs
+          .map((d) => BatchModel.fromMap(d.id, d.data()))
+          .toList(),
+      reviews: futures[2]
+          .docs
+          .map((d) => ReviewItemModel.fromMap(d.id, d.data()))
+          .toList(),
+      results: futures[3]
+          .docs
+          .map((d) => StudentResultModel.fromMap(d.id, d.data()))
+          .toList(),
+    );
+  }
+
   Future<void> saveExam(ExamModel exam) async {
     if (!firebaseEnabled || _db == null) return;
     await _examsCol.doc(exam.id).set(exam.toMap(), SetOptions(merge: true));

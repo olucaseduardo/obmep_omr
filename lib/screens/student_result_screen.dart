@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ommc_gabaritos/core/theme/app_icons.dart';
 import 'package:ommc_gabaritos/core/theme/app_theme.dart';
+import 'package:ommc_gabaritos/core/utils/date_formatter.dart';
 import 'package:ommc_gabaritos/models/ommc_models.dart';
 import 'package:ommc_gabaritos/state/app_controller.dart';
 import 'package:ommc_gabaritos/widgets/app_shell.dart';
@@ -142,7 +143,8 @@ class _StudentResultScreenState extends State<StudentResultScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'QR ${student.qrCode} • ${student.school} (${student.grade}) • Lote ${student.batchCode}',
+                    'QR ${student.qrCode} • ${student.school} (${student.grade}) • Lote ${student.batchCode}'
+                    '${student.createdAt != null ? ' • Lida em ${AppDateFormatter.full(student.createdAt)}' : ''}',
                     style: AppTypography.mono(
                       fontSize: 12,
                       color: AppColors.inkSecondary,
@@ -290,7 +292,8 @@ class _StudentResultScreenState extends State<StudentResultScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'QR ${student.qrCode}',
+                'QR ${student.qrCode}'
+                '${student.createdAt != null ? ' • ${AppDateFormatter.compact(student.createdAt)}' : ''}',
                 style: AppTypography.mono(
                   fontSize: 11,
                   color: AppColors.inkMuted,

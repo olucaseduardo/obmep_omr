@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ommc_gabaritos/core/theme/app_icons.dart';
 import 'package:ommc_gabaritos/core/theme/app_theme.dart';
+import 'package:ommc_gabaritos/core/utils/date_formatter.dart';
 import 'package:ommc_gabaritos/models/ommc_models.dart';
 import 'package:ommc_gabaritos/state/app_controller.dart';
 import 'package:ommc_gabaritos/widgets/app_shell.dart';
@@ -389,7 +390,8 @@ class _RankingScreenState extends State<RankingScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${student.school} • ${student.correctCount}/${student.maxScore}',
+                            '${student.school} • ${student.correctCount}/${student.maxScore}'
+                            '${student.createdAt != null ? ' • ${AppDateFormatter.compact(student.createdAt)}' : ''}',
                             style: AppTypography.body(
                               fontSize: 12,
                               color: AppColors.inkSecondary,

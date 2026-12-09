@@ -112,6 +112,15 @@ void main() {
     // 2. Home Mobile
     expect(find.text('Visão geral da correção'), findsOneWidget);
     expect(find.text('Nenhuma prova cadastrada'), findsOneWidget);
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+
+    // Pull-to-refresh gesture
+    await tester.fling(
+      find.text('Visão geral da correção'),
+      const Offset(0, 300),
+      800,
+    );
+    await tester.pumpAndSettle();
 
     // 3. Cadastro de Prova Mobile
     await tester.tap(find.text('Cadastrar prova'));

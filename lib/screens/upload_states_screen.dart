@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:ommc_gabaritos/core/theme/app_icons.dart';
 import 'package:ommc_gabaritos/core/theme/app_theme.dart';
+import 'package:ommc_gabaritos/core/utils/date_formatter.dart';
 import 'package:ommc_gabaritos/models/ommc_models.dart';
 import 'package:ommc_gabaritos/state/app_controller.dart';
 import 'package:ommc_gabaritos/widgets/app_shell.dart';
@@ -707,7 +708,9 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                                       const SizedBox(height: 4),
                                       Text(
                                         completedBatch != null
-                                            ? '${completedBatch.cardsCount} cartões de ${completedBatch.school} processados e notas atualizadas no ranking.'
+                                            ? '${completedBatch.cardsCount} cartões de ${completedBatch.school} processados'
+                                                '${completedBatch.createdAt != null ? ' em ${AppDateFormatter.full(completedBatch.createdAt)}' : ''}'
+                                                ' e notas atualizadas no ranking.'
                                             : 'Envie seu primeiro lote de fotos para acompanhar a conclusão e publicação das notas.',
                                         style: AppTypography.body(
                                           fontSize: 12,
@@ -968,7 +971,9 @@ class _UploadStatesScreenState extends State<UploadStatesScreen> {
                         const SizedBox(height: 4),
                         Text(
                           completedBatch != null
-                              ? '${completedBatch.cardsCount} cartões apurados e notas atualizadas no ranking.'
+                              ? '${completedBatch.cardsCount} cartões apurados'
+                                  '${completedBatch.createdAt != null ? ' em ${AppDateFormatter.full(completedBatch.createdAt)}' : ''}'
+                                  ' e notas atualizadas no ranking.'
                               : 'Envie um lote para publicar as notas no ranking.',
                           style: AppTypography.body(
                             fontSize: 13,

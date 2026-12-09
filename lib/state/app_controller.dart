@@ -22,6 +22,26 @@ class AppController extends ChangeNotifier {
     required this.authService,
     required this.firestoreService,
   }) {
+    // Synchronously restore an existing Firebase Auth session so the app opens
+    // directly on HomeScreen without flashing LoginScreen.
+    final existingUser = authService.currentFirebaseUser;
+    if (firebaseEnabled && existingUser != null) {
+      final name = (existingUser.displayName?.trim().isNotEmpty ?? false)
+          ? existingUser.displayName!.trim()
+          : _nameFromEmail(existingUser.email ?? '');
+      _currentUser = UserProfile(
+        uid: existingUser.uid,
+        name: name,
+        email: existingUser.email ?? '',
+        role: 'Comissão OMMC',
+        initials: _initials(name),
+      );
+      _isCheckingSession = false;
+    } else if (firebaseEnabled) {
+      // Wait for FirebaseAuth's first authStateChanges() emission before
+      // deciding whether to show LoginScreen (prevents login flash on startup).
+      _isCheckingSession = true;
+    }
     _initAuthListener();
   }
 
@@ -32,6 +52,8 @@ class AppController extends ChangeNotifier {
 
   BatchAnalysisReport? _lastBatchReport;
   bool _isAnalyzingBatch = false;
+  bool _isCheckingSession = false;
+  DateTime? _lastSyncedAt;
 
   UserProfile? _currentUser;
   bool _isLoadingAuth = false;
@@ -85,6 +107,8 @@ class AppController extends ChangeNotifier {
   // Getters
   UserProfile? get currentUser => _currentUser;
   bool get isAuthenticated => _currentUser != null;
+  bool get isCheckingSession => _isCheckingSession;
+  DateTime? get lastSyncedAt => _lastSyncedAt;
   bool get isLoadingAuth => _isLoadingAuth;
   String? get authError => _authError;
   bool get rememberSession => _rememberSession;
@@ -174,8 +198,21 @@ class AppController extends ChangeNotifier {
     }
 
     if (firebaseEnabled) {
+      if (_currentUser != null && !_rememberSession) {
+        await authService.signOut();
+        _currentUser = null;
+        _isCheckingSession = false;
+        notifyListeners();
+      }
+
       _authSub = authService.authStateChanges().listen((firebaseUser) async {
         if (firebaseUser != null) {
+          if (!_rememberSession && _currentUser == null) {
+            await authService.signOut();
+            _isCheckingSession = false;
+            notifyListeners();
+            return;
+          }
           final existing =
               await firestoreService.fetchUserProfile(firebaseUser.uid);
           final name = existing?.name ??
@@ -190,12 +227,16 @@ class AppController extends ChangeNotifier {
                 role: 'Comissão OMMC',
                 initials: _initials(name),
               );
+          _isCheckingSession = false;
+          notifyListeners();
           await firestoreService.saveUserProfile(_currentUser!);
           await _connectFirestoreStreams();
+          _lastSyncedAt = DateTime.now();
           notifyListeners();
         } else {
           _disconnectFirestoreStreams();
           _currentUser = null;
+          _isCheckingSession = false;
           _exams = [];
           _batches = [];
           _reviews = [];
@@ -203,6 +244,33 @@ class AppController extends ChangeNotifier {
           notifyListeners();
         }
       });
+
+      // Connect immediately if user was restored synchronously
+      if (_currentUser != null) {
+        await _connectFirestoreStreams();
+        _lastSyncedAt = DateTime.now();
+      }
+    }
+    notifyListeners();
+  }
+
+  /// Pull-to-refresh handler across all screens.
+  Future<void> refreshData() async {
+    if (firebaseEnabled && _currentUser != null) {
+      try {
+        final fresh = await firestoreService.fetchAllFresh();
+        _exams = fresh.exams;
+        _batches = fresh.batches;
+        _reviews = fresh.reviews;
+        _results = fresh.results;
+        _lastSyncedAt = DateTime.now();
+        await _connectFirestoreStreams();
+      } catch (_) {
+        // Keep current cached data if offline.
+      }
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      _lastSyncedAt = DateTime.now();
     }
     notifyListeners();
   }
@@ -350,16 +418,17 @@ class AppController extends ChangeNotifier {
   }
 
   Future<String?> saveExam(ExamModel exam) async {
-    final idx = _exams.indexWhere((e) => e.id == exam.id);
+    final stamped = exam.copyWith(updatedAt: DateTime.now());
+    final idx = _exams.indexWhere((e) => e.id == stamped.id);
     if (idx >= 0) {
-      _exams = List<ExamModel>.from(_exams)..[idx] = exam;
+      _exams = List<ExamModel>.from(_exams)..[idx] = stamped;
     } else {
-      _exams = [..._exams, exam]..sort((a, b) => a.level.compareTo(b.level));
+      _exams = [..._exams, stamped]..sort((a, b) => a.level.compareTo(b.level));
     }
-    _editingExam = exam;
+    _editingExam = stamped;
     notifyListeners();
     try {
-      await firestoreService.saveExam(exam);
+      await firestoreService.saveExam(stamped);
       return null;
     } catch (e) {
       return 'Alteração mantida localmente, mas houve erro ao salvar no Firestore: $e';
@@ -510,6 +579,7 @@ class AppController extends ChangeNotifier {
                     isHighlighted: true,
                   ),
                 ],
+                createdAt: DateTime.now(),
               ),
             );
           }
@@ -536,6 +606,7 @@ class AppController extends ChangeNotifier {
               score: graded.score,
               maxScore: graded.maxScore,
               answers: graded.comparisons,
+              createdAt: DateTime.now(),
             ),
           );
         }

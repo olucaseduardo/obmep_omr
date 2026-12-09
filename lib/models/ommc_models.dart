@@ -316,6 +316,7 @@ class ReviewItemModel {
     required this.cropRows,
     this.resolved = false,
     this.finalAnswer,
+    this.createdAt,
   });
 
   final String id;
@@ -334,6 +335,7 @@ class ReviewItemModel {
   final List<BubbleRowCrop> cropRows;
   final bool resolved;
   final String? finalAnswer;
+  final DateTime? createdAt;
 
   String get formattedQuestion => 'Q${questionNumber.toString().padLeft(2, '0')}';
 
@@ -360,6 +362,7 @@ class ReviewItemModel {
       cropRows: cropRows,
       resolved: resolved ?? this.resolved,
       finalAnswer: finalAnswer ?? this.finalAnswer,
+      createdAt: createdAt,
     );
   }
 
@@ -379,12 +382,16 @@ class ReviewItemModel {
         'cropRows': cropRows.map((r) => r.toMap()).toList(),
         'resolved': resolved,
         'finalAnswer': finalAnswer,
+        'createdAt': createdAt != null
+            ? Timestamp.fromDate(createdAt!)
+            : FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
   factory ReviewItemModel.fromMap(String id, Map<String, dynamic> map) {
     final typeName = (map['issueType'] as String?) ?? 'rasura';
     final rawRows = (map['cropRows'] as List?) ?? const [];
+    final ts = map['createdAt'] ?? map['updatedAt'];
     return ReviewItemModel(
       id: id,
       studentName: (map['studentName'] as String?) ?? '',
@@ -405,6 +412,7 @@ class ReviewItemModel {
           .toList(),
       resolved: (map['resolved'] as bool?) ?? false,
       finalAnswer: map['finalAnswer'] as String?,
+      createdAt: ts is Timestamp ? ts.toDate() : null,
     );
   }
 }
@@ -454,6 +462,7 @@ class StudentResultModel {
     required this.score,
     required this.maxScore,
     required this.answers,
+    this.createdAt,
   });
 
   final String id;
@@ -469,6 +478,7 @@ class StudentResultModel {
   final double score;
   final int maxScore;
   final List<QuestionComparison> answers;
+  final DateTime? createdAt;
 
   double get accuracyPercent => maxScore > 0 ? (correctCount / maxScore) * 100.0 : 0.0;
 
@@ -488,10 +498,14 @@ class StudentResultModel {
         'score': score,
         'maxScore': maxScore,
         'answers': answers.map((a) => a.toMap()).toList(),
+        'createdAt': createdAt != null
+            ? Timestamp.fromDate(createdAt!)
+            : FieldValue.serverTimestamp(),
       };
 
   factory StudentResultModel.fromMap(String id, Map<String, dynamic> map) {
     final rawAnswers = (map['answers'] as List?) ?? const [];
+    final ts = map['createdAt'];
     return StudentResultModel(
       id: id,
       studentName: (map['studentName'] as String?) ?? '',
@@ -509,6 +523,7 @@ class StudentResultModel {
           .whereType<Map<String, dynamic>>()
           .map(QuestionComparison.fromMap)
           .toList(),
+      createdAt: ts is Timestamp ? ts.toDate() : null,
     );
   }
 }
